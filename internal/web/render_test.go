@@ -389,7 +389,7 @@ func TestNapoleonRendersWidow(t *testing.T) {
 func checkWidowPile(t *testing.T, html string, total, public, own int) {
 	t.Helper()
 	if !strings.Contains(html, `id="widow-pile"`) {
-		t.Fatalf("トリック中なのに交換後カードが場に出ていません")
+		t.Fatalf("トリック中なのに伏せ札のミニ表示がありません")
 	}
 	got := map[string]int{
 		view.WidowPublic: strings.Count(html, `data-widow-card="`+view.WidowPublic+`"`),
@@ -406,8 +406,12 @@ func checkWidowPile(t *testing.T, html string, total, public, own int) {
 			t.Fatalf("交換後カードの %s が %d 枚のはずが %d 枚 (全体 %v)", k, w, got[k], got)
 		}
 	}
-	if hasNote := strings.Contains(html, "あなたにだけ見えています"); hasNote != (own > 0) {
-		t.Fatalf("ナポレオン本人向けの注記の有無が食い違います (自分の札 %d 枚)", own)
+	if n := strings.Count(html, `title="あなたにだけ見えています"`); n != own {
+		t.Fatalf("ナポレオン本人向けのツールチップが %d 個のはずが %d 個", own, n)
+	}
+	// ミニ表示は上部の情報行にあり、円卓より前に出る
+	if i, j := strings.Index(html, `id="widow-pile"`), strings.Index(html, "grid-rows-3"); j >= 0 && i > j {
+		t.Fatalf("伏せ札が円卓より後ろ (下) に出ています")
 	}
 }
 

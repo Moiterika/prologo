@@ -178,11 +178,6 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 		vm.WidowNote = napoleonWidowNote(g.Options())
 	case ngame.PhasePlaying, ngame.PhaseTrickDone:
 		vm.WidowPile = napoleonWidowPile(g)
-		for _, w := range vm.WidowPile {
-			if w.State == view.WidowOwn {
-				vm.WidowOwnNote = true
-			}
-		}
 	}
 
 	switch g.Phase() {

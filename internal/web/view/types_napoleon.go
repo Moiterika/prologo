@@ -84,8 +84,6 @@ type NapoleonTableVM struct {
 	WidowNote string // 伏せ直すときの注意書き (行き先の設定で変わる)
 	// WidowPile はトリック中に場に置いておく交換後カード (伏せて戻した札)。
 	WidowPile []WidowCardVM
-	// WidowOwnNote は WidowPile に WidowOwn の札があるか (注記を出す)。
-	WidowOwnNote bool
 	// 精算で見せる伏せ札の全部と、その行き先
 	WidowCards     []CardVM
 	WidowTakerName string // 誰も取らなければ空

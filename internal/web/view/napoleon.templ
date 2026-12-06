@@ -96,6 +96,7 @@ templ napoleonStatus(vm NapoleonTableVM) {
 					</span>
 				</span>
 			}
+			@napoleonWidowMini(vm)
 			if vm.AideHidden {
 				<span>ナポレオン <span class="font-bold text-amber-300">{ itoa(vm.GotPoints) }</span> / { itoa(vm.MaxPoints) } 枚 (副官の分は未判明)</span>
 			} else {
@@ -270,30 +271,41 @@ templ napoleonCircle(vm NapoleonTableVM) {
 				}
 			</div>
 		</div>
-		@napoleonWidowPile(vm)
 	</section>
 }
 
-// 場に置いた交換後カード。トリック中はずっと出しておく。
-// 表にした絵札は表向き、それ以外は裏向き。人間がナポレオンなら
-// 自分で伏せた札を薄く表向きにして、ほかの人には見えていないと注記する。
-templ napoleonWidowPile(vm NapoleonTableVM) {
+// 伏せ札 (交換後カード) のミニ表示。トリック中は上部の情報行に出しておく。
+// 表にした絵札は白いチップ、それ以外は裏向きの小さな四角。人間がナポレオンなら、
+// 自分で伏せた札を薄いチップで出し、ほかの人には見えていないことをツールチップで示す。
+templ napoleonWidowMini(vm NapoleonTableVM) {
 	if len(vm.WidowPile) > 0 {
-		<div id="widow-pile" class="mt-4 pt-3 border-t border-emerald-800 flex flex-wrap items-center justify-center gap-2">
-			<span class="text-sm text-emerald-300 mr-1">交換後カード</span>
+		<span id="widow-pile" class="inline-flex items-center gap-1">
+			伏せ札
 			for _, w := range vm.WidowPile {
-				<span data-widow-card={ w.State } class={ templ.KV("opacity-50", w.State == WidowOwn) }>
-					if w.State == WidowHidden {
-						@cardBack()
-					} else {
-						@cardFace(w.Card, false)
-					}
-				</span>
+				if w.State == WidowHidden {
+					<span
+						data-widow-card={ w.State }
+						title="裏向き"
+						class="inline-block w-3.5 h-5 rounded-sm border border-slate-300 bg-sky-800 align-middle"
+					></span>
+				} else {
+					<span
+						data-widow-card={ w.State }
+						if w.State == WidowOwn {
+							title="あなたにだけ見えています"
+						} else {
+							title="表にした絵札"
+						}
+						class={ "font-bold rounded bg-white px-1",
+							templ.KV("opacity-50", w.State == WidowOwn),
+							templ.KV("text-rose-600", w.Card.Red),
+							templ.KV("text-slate-900", !w.Card.Red) }
+					>
+						{ w.Card.Suit + w.Card.Rank }
+					</span>
+				}
 			}
-			if vm.WidowOwnNote {
-				<span class="text-xs text-emerald-500 ml-1">薄い札はあなたにだけ見えています</span>
-			}
-		</div>
+		</span>
 	}
 }
 
