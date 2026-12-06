@@ -101,7 +101,45 @@ templ messages(errMsg string, notice string) {
 // Toggles があれば、ラジオボタンの下に「その流儀の枝分かれ」として
 // チェックボックスを添える。親の流儀を使わない選択肢 (TogglesHideOn) を
 // 選んでいるあいだは、枝分かれごと隠す。
+//
+// Standalone の問いは枝分かれにせず、小見出しを付けた小問を並べる。
 templ choiceGroup(g GroupVM) {
+	if g.Standalone {
+		@choiceGroupSections(g)
+	} else {
+		@choiceGroupBranch(g)
+	}
+}
+
+// choiceGroupSections は 1 つの見出しの下に、チェックボックスの小問と
+// ラジオボタンの小問を同じ階層で並べる。どちらも互いの選択に左右されないので、
+// 隠したり字下げしたりしない。
+templ choiceGroupSections(g GroupVM) {
+	<fieldset class="space-y-4" data-sections-group={ g.Name }>
+		<legend class="font-semibold mb-2">
+			{ g.Legend }
+			if g.LegendNote != "" {
+				<span class="text-sm font-normal text-emerald-400">（{ g.LegendNote }）</span>
+			}
+		</legend>
+		if len(g.Toggles) > 0 {
+			<div class="space-y-2">
+				<p class="text-sm font-semibold text-emerald-300">{ g.TogglesLegend }</p>
+				for _, tg := range g.Toggles {
+					@checkbox(tg)
+				}
+			</div>
+		}
+		<div class="space-y-2">
+			<p class="text-sm font-semibold text-emerald-300">{ g.ChoicesLegend }</p>
+			for _, c := range g.Choices {
+				@radio(g.Name, OptionVM{Value: c.Value, Label: c.Label, Description: c.Description, Checked: c.Checked})
+			}
+		</div>
+	</fieldset>
+}
+
+templ choiceGroupBranch(g GroupVM) {
 	<fieldset class="space-y-2" data-toggle-group={ g.Name } data-hide-on={ g.TogglesHideOn }>
 		<legend class="font-semibold mb-2">{ g.Legend }</legend>
 		for _, c := range g.Choices {

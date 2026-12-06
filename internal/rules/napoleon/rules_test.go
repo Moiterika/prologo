@@ -593,8 +593,8 @@ func TestDefaultOptionGroups(t *testing.T) {
 		"joker_demand":       false,
 		"widow_reveal":       false,
 	}
-	// 親の選択によらず効く枝分かれ。どれを選んでいても隠さない。
-	alwaysShown := map[string]bool{"widow_rule": true}
+	// 親の選択によらず効くチェックボックスを、独立した小問として見せる問い。
+	standalone := map[string]bool{"widow_rule": true}
 
 	seenChoice, seenToggle := map[string]bool{}, map[string]bool{}
 	for _, g := range napoleon.DefaultOptions().Groups() {
@@ -607,11 +607,18 @@ func TestDefaultOptionGroups(t *testing.T) {
 		if g.Selected != w {
 			t.Errorf("%s の既定が %q ではなく %q", g.Name, w, g.Selected)
 		}
-		if len(g.Toggles) > 0 && g.TogglesHideOn == "" && !alwaysShown[g.Name] {
-			t.Errorf("%s に枝分かれを隠す条件がありません", g.Name)
+		if g.Standalone != standalone[g.Name] {
+			t.Errorf("%s の Standalone が %v になっています", g.Name, g.Standalone)
 		}
-		if alwaysShown[g.Name] && g.TogglesHideOn != "" {
-			t.Errorf("%s の枝分かれは常に出すはずが、%q で隠れます", g.Name, g.TogglesHideOn)
+		if g.Standalone {
+			if g.TogglesHideOn != "" {
+				t.Errorf("%s のチェックボックスは独立した小問なのに、%q で隠れます", g.Name, g.TogglesHideOn)
+			}
+			if g.TogglesLegend == "" || g.ChoicesLegend == "" {
+				t.Errorf("%s の小見出しがありません", g.Name)
+			}
+		} else if len(g.Toggles) > 0 && g.TogglesHideOn == "" {
+			t.Errorf("%s に枝分かれを隠す条件がありません", g.Name)
 		}
 		if g.TogglesHidden() {
 			t.Errorf("%s は既定で「あり」なのに枝分かれが隠れています", g.Name)

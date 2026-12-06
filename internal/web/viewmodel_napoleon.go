@@ -21,6 +21,10 @@ func buildNapoleonSetupVM(opts nrules.Options, totalGames int, notice string) vi
 			TogglesNote:   g.TogglesNote,
 			TogglesHideOn: g.TogglesHideOn,
 			TogglesHidden: g.TogglesHidden(),
+			Standalone:    g.Standalone,
+			LegendNote:    g.LegendNote,
+			TogglesLegend: g.TogglesLegend,
+			ChoicesLegend: g.ChoicesLegend,
 		}
 		for _, c := range g.Choices {
 			vm.Choices = append(vm.Choices, view.ChoiceVM{

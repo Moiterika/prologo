@@ -75,11 +75,24 @@ func TestNapoleonPresets(t *testing.T) {
 			t.Errorf("基本ルールのみで %s = %s, want %s", name, got, want)
 		}
 	}
-	// 伏せ直した埋め札の問いと、常に出す「絵札を表にする」が画面にある
-	for _, want := range []string{"伏せ直した埋め札", "最終トリックの勝者が取る", "ナポレオンが取る", `name="widow_reveal"`} {
+	// 交換後カードの問いは、見出しの下に 2 つの小問を同じ階層で並べる
+	for _, want := range []string{
+		"交換後カードの扱い", "ナポレオンが伏せて戻したカード",
+		"絵札の公開情報", `name="widow_reveal"`,
+		"ゲーム終了時の処理", "最終トリックの勝者が取る", "ナポレオンが取る",
+		`data-sections-group="widow_rule"`,
+	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("ルール選択の画面に %q がありません", want)
 		}
+	}
+	// 枝分かれ (字下げして隠せる部品) にはしない
+	if strings.Contains(body, `data-toggle-group="widow_rule"`) {
+		t.Errorf("交換後カードの問いが枝分かれの部品で描かれています")
+	}
+	// 小問の並びは「絵札の公開情報」→「ゲーム終了時の処理」
+	if i, j := strings.Index(body, "絵札の公開情報"), strings.Index(body, "ゲーム終了時の処理"); i < 0 || j < 0 || i > j {
+		t.Errorf("小問の並びが想定と違います (公開情報 %d, 終了時 %d)", i, j)
 	}
 
 	// 基本ルールのままで始められる。

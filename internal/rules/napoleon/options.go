@@ -112,6 +112,15 @@ type Group struct {
 	// TogglesHideOn は「この値を選んでいるあいだ Toggles を出さない」選択肢。
 	// 親の流儀を使わないのに枝分かれだけ見えていても仕方がないため。
 	TogglesHideOn string
+
+	// Standalone は Toggles を枝分かれではなく、ラジオボタンと同じ階層の
+	// 独立した小問として見せるか。ラジオボタンの選択と無関係に効く設定に使う。
+	// このとき画面は TogglesLegend の小問 (チェックボックス) を先に、
+	// ChoicesLegend の小問 (ラジオボタン) を後に並べ、Toggles を隠すことはない。
+	Standalone    bool
+	LegendNote    string // 見出しに添える補足。無ければ空
+	TogglesLegend string // Standalone のときのチェックボックス側の小見出し
+	ChoicesLegend string // Standalone のときのラジオボタン側の小見出し
 }
 
 // TogglesHidden は今の選択で Toggles を隠すべきか。
@@ -245,9 +254,13 @@ func (o Options) Groups() []Group {
 			},
 		},
 		{
-			Name:     "widow_rule",
-			Legend:   "伏せ直した埋め札",
-			Selected: o.WidowRule,
+			Name:          "widow_rule",
+			Legend:        "交換後カードの扱い",
+			LegendNote:    "ナポレオンが伏せて戻したカード",
+			Standalone:    true,
+			TogglesLegend: "絵札の公開情報",
+			ChoicesLegend: "ゲーム終了時の処理",
+			Selected:      o.WidowRule,
 			Choices: []Choice{
 				{"none", "そのままにする", "誰も取りません。伏せた絵札はどちらの得点にもなりません。"},
 				{"last_trick", "最終トリックの勝者が取る", "最後のトリックに勝った人の取り札に加えます。"},
@@ -390,7 +403,12 @@ func (o Options) Labels() []string {
 			continue
 		}
 		for _, t := range g.Toggles {
-			if t.On {
+			if !t.On {
+				continue
+			}
+			if g.Standalone {
+				out = append(out, g.Legend+": "+t.Label)
+			} else {
 				out = append(out, "　+ "+t.Label)
 			}
 		}
