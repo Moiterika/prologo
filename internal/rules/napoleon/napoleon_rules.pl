@@ -26,6 +26,8 @@
 :- dynamic mighty_exempt/1.
 :- dynamic scoring_rule/1.
 :- dynamic slam_rule/1.
+:- dynamic widow_reveal/1.
+:- dynamic widow_rule/1.
 
 % 人数 (4 / 5 / 6)。5 人が基本。
 players(5).
@@ -80,6 +82,16 @@ scoring_rule(twelfth).
 %   double  … 得点が 2 倍
 %   reverse … 20 枚取った側の負け。かつ得点が 2 倍
 slam_rule(normal).
+
+% 伏せ直した埋め札に絵札があれば、その絵札を表にするか
+%   off / on
+widow_reveal(off).
+
+% 伏せ直した埋め札を、ゲーム終了時に誰が取るか
+%   none       … そのまま。誰も取らない
+%   last_trick … 最終トリックの勝者が取る
+%   napoleon   … ナポレオンが取る
+widow_rule(none).
 
 % --- 設定の書き換え ---
 
@@ -138,6 +150,16 @@ set_slam_rule(M) :-
     retractall(slam_rule(_)),
     assertz(slam_rule(M)).
 
+set_widow_reveal(M) :-
+    member(M, [off, on]),
+    retractall(widow_reveal(_)),
+    assertz(widow_reveal(M)).
+
+set_widow_rule(M) :-
+    member(M, [none, last_trick, napoleon]),
+    retractall(widow_rule(_)),
+    assertz(widow_rule(M)).
+
 uses_joker :-
     joker_rule(M),
     M \== none.
@@ -167,6 +189,28 @@ widow_size(Size) :-
     deck(Deck),
     length(Deck, Total),
     Size is Total - N * Hand.
+
+% =============================================
+% 2b. 伏せ直した埋め札
+% =============================================
+
+% revealed_widow(伏せ直した札, 表にする札)
+% 表にする設定なら、伏せ直した札のうち絵札だけを表にする。
+revealed_widow(Widow, Shown) :-
+    (   widow_reveal(on)
+    ->  findall(C, ( member(C, Widow), point_card(C) ), Shown)
+    ;   Shown = []
+    ).
+
+% widow_taker(ナポレオンの席, 最終トリックの勝者の席, 取る人の席)
+% 誰も取らない設定なら -1。
+widow_taker(Napoleon, LastWinner, Taker) :-
+    widow_rule(Mode),
+    widow_taker_(Mode, Napoleon, LastWinner, Taker).
+
+widow_taker_(none, _, _, -1).
+widow_taker_(last_trick, _, LastWinner, LastWinner).
+widow_taker_(napoleon, Napoleon, _, Napoleon).
 
 % =============================================
 % 3. ジョーカーの強さ

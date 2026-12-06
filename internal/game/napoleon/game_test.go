@@ -305,3 +305,123 @@ func TestHandSortPutsAceOnTheRight(t *testing.T) {
 		}
 	}
 }
+
+// 伏せ直した埋め札の扱い。どの設定でも、取られた絵札と誰も取らなかった
+// 伏せ札の絵札を合わせると 20 枚ちょうどになる。取る人は設定どおりで、
+// 表にした札は伏せ札の中の絵札に一致する。
+func TestWidowRules(t *testing.T) {
+	for _, rule := range []string{"none", "last_trick", "napoleon"} {
+		for _, reveal := range []string{"off", "on"} {
+			t.Run(rule+"/"+reveal, func(t *testing.T) {
+				engine, err := nrules.New("")
+				if err != nil {
+					t.Fatal(err)
+				}
+				o := nrules.DefaultOptions()
+				o.WidowRule = rule
+				o.WidowReveal = reveal
+				rng := rand.New(rand.NewSource(31))
+				const games = 8
+				g, err := ngame.New(engine, rng, games, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				rounds, withPoints, revealedRounds := 0, 0, 0
+				lastRound := 0
+				autoPlayWith(t, g, rng, func() {
+					switch g.Phase() {
+					case ngame.PhasePlaying, ngame.PhaseTrickDone:
+						checkRevealed(t, g, engine, reveal)
+						if len(g.RevealedWidow()) > 0 && g.TrickNo() == 1 && len(g.Played()) <= 1 {
+							revealedRounds++
+						}
+					case ngame.PhaseRoundDone:
+						if lastRound == g.GameNo() {
+							return
+						}
+						lastRound = g.GameNo()
+						rounds++
+						if g.WidowPoints() > 0 {
+							withPoints++
+						}
+						checkWidowSettled(t, g, engine, rule)
+					}
+				})
+				if rounds != games {
+					t.Fatalf("精算を %d 回確かめるはずが %d 回", games, rounds)
+				}
+				// 絵札を伏せる回が無いと、上の確認が空振りになる
+				if withPoints == 0 {
+					t.Errorf("%d ゲームのどれも伏せ札に絵札がありませんでした。シードを変えてください", games)
+				}
+				if reveal == "on" && revealedRounds == 0 {
+					t.Errorf("表にする設定なのに、一度も絵札を表にしていません")
+				}
+			})
+		}
+	}
+}
+
+func checkRevealed(t *testing.T, g *ngame.Game, engine *nrules.Engine, reveal string) {
+	t.Helper()
+	shown := g.RevealedWidow()
+	if reveal == "off" {
+		if len(shown) != 0 {
+			t.Fatalf("表にしない設定なのに %v を表にしています", shown)
+		}
+		return
+	}
+	n, err := engine.CountPoints(g.Widow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shown) != n {
+		t.Fatalf("伏せ札の絵札は %d 枚なのに、表にしたのは %d 枚", n, len(shown))
+	}
+	for _, c := range shown {
+		if !cards.Contains(g.Widow(), c) {
+			t.Fatalf("表にした %s が伏せ札にありません", cards.Label(c))
+		}
+	}
+}
+
+func checkWidowSettled(t *testing.T, g *ngame.Game, engine *nrules.Engine, rule string) {
+	t.Helper()
+	want := -1
+	switch rule {
+	case "last_trick":
+		want = g.TrickWinner()
+	case "napoleon":
+		want = g.NapoleonSeat()
+	}
+	if g.WidowTaker() != want {
+		t.Errorf("第 %d ゲーム: 伏せ札を取る人は %d のはずが %d", g.GameNo(), want, g.WidowTaker())
+	}
+
+	taken, err := g.TakenPoints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := 0
+	for _, n := range taken {
+		sum += n
+	}
+	if g.WidowTaker() < 0 {
+		sum += g.WidowPoints()
+	}
+	if sum != g.MaxPoints() {
+		t.Errorf("第 %d ゲーム: 絵札の合計が %d 枚 (伏せ札 %d 枚、取る人 %d)",
+			g.GameNo(), sum, g.WidowPoints(), g.WidowTaker())
+	}
+
+	// 精算に使った枚数は、伏せ札を加えたあとのナポレオン軍の取り分と一致する
+	got, err := g.NapoleonPoints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != g.RoundTaken() {
+		t.Errorf("第 %d ゲーム: 精算は %d 枚で計算したが、ナポレオン軍の取り分は %d 枚",
+			g.GameNo(), g.RoundTaken(), got)
+	}
+}

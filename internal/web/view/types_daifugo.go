@@ -34,6 +34,13 @@ type GroupVM struct {
 	TogglesHideOn string
 	// TogglesHidden は最初の描画で Toggles を隠すか。
 	TogglesHidden bool
+
+	// Standalone なら Toggles を枝分かれにせず、ラジオボタンと同じ階層の
+	// 小問として TogglesLegend・ChoicesLegend の小見出しを付けて並べる。
+	Standalone    bool
+	LegendNote    string
+	TogglesLegend string
+	ChoicesLegend string
 }
 
 // PresetVM はルール選択画面のプリセット 1 つ。

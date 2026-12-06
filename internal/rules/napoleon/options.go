@@ -20,6 +20,8 @@ type Options struct {
 	MightyExempt string // off / on
 	Scoring      string // twelfth / wikipedia
 	Slam         string // normal / double / reverse
+	WidowRule    string // none / last_trick / napoleon
+	WidowReveal  string // off / on
 }
 
 // DefaultOptions は既定のローカルルール。
@@ -38,6 +40,8 @@ func DefaultOptions() Options {
 		MightyExempt: "on",
 		Scoring:      "twelfth",
 		Slam:         "normal",
+		WidowRule:    "napoleon",
+		WidowReveal:  "on",
 	}
 }
 
@@ -58,6 +62,8 @@ func (o Options) Apply(e *Engine) error {
 		{fmt.Sprintf("set_mighty_exempt(%s).", o.MightyExempt), "三役の拒否権"},
 		{fmt.Sprintf("set_scoring_rule(%s).", o.Scoring), "得点表"},
 		{fmt.Sprintf("set_slam_rule(%s).", o.Slam), "20 枚独占の扱い"},
+		{fmt.Sprintf("set_widow_rule(%s).", o.WidowRule), "伏せ直した埋め札の行き先"},
+		{fmt.Sprintf("set_widow_reveal(%s).", o.WidowReveal), "伏せ直した絵札を表にする"},
 	}
 	for _, s := range steps {
 		if err := e.p.Set(s.query, s.what); err != nil {
@@ -106,6 +112,15 @@ type Group struct {
 	// TogglesHideOn は「この値を選んでいるあいだ Toggles を出さない」選択肢。
 	// 親の流儀を使わないのに枝分かれだけ見えていても仕方がないため。
 	TogglesHideOn string
+
+	// Standalone は Toggles を枝分かれではなく、ラジオボタンと同じ階層の
+	// 独立した小問として見せるか。ラジオボタンの選択と無関係に効く設定に使う。
+	// このとき画面は TogglesLegend の小問 (チェックボックス) を先に、
+	// ChoicesLegend の小問 (ラジオボタン) を後に並べ、Toggles を隠すことはない。
+	Standalone    bool
+	LegendNote    string // 見出しに添える補足。無ければ空
+	TogglesLegend string // Standalone のときのチェックボックス側の小見出し
+	ChoicesLegend string // Standalone のときのラジオボタン側の小見出し
 }
 
 // TogglesHidden は今の選択で Toggles を隠すべきか。
@@ -238,6 +253,28 @@ func (o Options) Groups() []Group {
 				{"reverse", "取った側の負け + 2 倍", "20 枚すべて取った方が負けになり、点数も 2 倍です。"},
 			},
 		},
+		{
+			Name:          "widow_rule",
+			Legend:        "交換後カードの扱い",
+			LegendNote:    "ナポレオンが伏せて戻したカード",
+			Standalone:    true,
+			TogglesLegend: "絵札の公開情報",
+			ChoicesLegend: "ゲーム終了時の処理",
+			Selected:      o.WidowRule,
+			Choices: []Choice{
+				{"none", "そのままにする", "誰も取りません。絵札が含まれている場合、誰の得点にもなりません。"},
+				{"last_trick", "最終トリックの勝者が取る", "最終のトリックに勝った人が取ります。"},
+				{"napoleon", "ナポレオンが取る", "ナポレオンが獲得します。絵札が含まれている場合、ナポレオン軍の得点になります。"},
+			},
+			Toggles: []Toggle{
+				{
+					Name:        "widow_reveal",
+					Label:       "絵札を表にする",
+					Description: "伏せ直した札に絵札があれば、その絵札だけを表にして全員に見せます。",
+					On:          o.WidowReveal == "on",
+				},
+			},
+		},
 	}
 }
 
@@ -263,6 +300,7 @@ func ParseOptions(get func(string) string) Options {
 	o.JokerFree = "off"
 	o.JokerLead = "none"
 	o.JokerDemand = "off"
+	o.WidowReveal = "off"
 
 	for _, g := range o.Groups() {
 		selected := g.Selected
@@ -300,6 +338,8 @@ func (o *Options) setChoice(name, v string) {
 		o.Scoring = v
 	case "slam":
 		o.Slam = v
+	case "widow_rule":
+		o.WidowRule = v
 	}
 }
 
@@ -315,6 +355,8 @@ func (o *Options) setToggle(name string) {
 		o.JokerLead = "trump"
 	case "joker_demand":
 		o.JokerDemand = "on"
+	case "widow_reveal":
+		o.WidowReveal = "on"
 	}
 }
 
@@ -361,7 +403,12 @@ func (o Options) Labels() []string {
 			continue
 		}
 		for _, t := range g.Toggles {
-			if t.On {
+			if !t.On {
+				continue
+			}
+			if g.Standalone {
+				out = append(out, g.Legend+": "+t.Label)
+			} else {
 				out = append(out, "　+ "+t.Label)
 			}
 		}
@@ -408,6 +455,8 @@ func BasicOptions() Options {
 		MightyExempt: "off",
 		Scoring:      "twelfth",
 		Slam:         "normal",
+		WidowRule:    "none",
+		WidowReveal:  "on",
 	}
 }
 

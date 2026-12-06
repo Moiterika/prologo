@@ -26,6 +26,19 @@ type AideChoiceVM struct {
 	Red   bool
 }
 
+// 交換後カード 1 枚の見せ方。
+const (
+	WidowPublic = "public" // 表にした絵札。全員に見えている
+	WidowHidden = "hidden" // 裏向き
+	WidowOwn    = "own"    // 人間がナポレオンのとき、自分で伏せた札。ほかの人には見えていない
+)
+
+// WidowCardVM は場に置いた交換後カード 1 枚。
+type WidowCardVM struct {
+	Card  CardVM // State が WidowHidden なら空
+	State string // WidowPublic / WidowHidden / WidowOwn
+}
+
 // NapoleonSeatVM はナポレオンの 1 席。
 type NapoleonSeatVM struct {
 	Name        string
@@ -68,6 +81,13 @@ type NapoleonTableVM struct {
 
 	// 埋め札
 	WidowSize int
+	WidowNote string // 伏せ直すときの注意書き (行き先の設定で変わる)
+	// WidowPile はトリック中に場に置いておく交換後カード (伏せて戻した札)。
+	WidowPile []WidowCardVM
+	// 精算で見せる伏せ札の全部と、その行き先
+	WidowCards     []CardVM
+	WidowTakerName string // 誰も取らなければ空
+	WidowPoints    int
 
 	// 対戦の情報
 	TrumpSymbol   string

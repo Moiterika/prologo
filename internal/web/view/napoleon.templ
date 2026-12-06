@@ -96,6 +96,7 @@ templ napoleonStatus(vm NapoleonTableVM) {
 					</span>
 				</span>
 			}
+			@napoleonWidowMini(vm)
 			if vm.AideHidden {
 				<span>ナポレオン <span class="font-bold text-amber-300">{ itoa(vm.GotPoints) }</span> / { itoa(vm.MaxPoints) } 枚 (副官の分は未判明)</span>
 			} else {
@@ -224,7 +225,7 @@ templ napoleonDiscard(vm NapoleonTableVM) {
 		</div>
 		<p class="text-sm text-emerald-400 mb-3">
 			埋め札を手札に加えました。いらないカードを同じ枚数だけ伏せ直します。
-			伏せたカードは誰も取れないので、絵札を伏せるとその分だけ得点が減ります。
+			{ vm.WidowNote }
 		</p>
 		<form method="post" action="/napoleon/discard" id="play-form" data-need={ itoa(vm.WidowSize) }>
 			<div class="flex flex-wrap gap-2">
@@ -271,6 +272,41 @@ templ napoleonCircle(vm NapoleonTableVM) {
 			</div>
 		</div>
 	</section>
+}
+
+// 伏せ札 (交換後カード) のミニ表示。トリック中は上部の情報行に出しておく。
+// 表にした絵札は白いチップ、それ以外は裏向きの小さな四角。人間がナポレオンなら、
+// 自分で伏せた札を薄いチップで出し、ほかの人には見えていないことをツールチップで示す。
+templ napoleonWidowMini(vm NapoleonTableVM) {
+	if len(vm.WidowPile) > 0 {
+		<span id="widow-pile" class="inline-flex items-center gap-1">
+			伏せ札
+			for _, w := range vm.WidowPile {
+				if w.State == WidowHidden {
+					<span
+						data-widow-card={ w.State }
+						title="裏向き"
+						class="inline-block w-3.5 h-5 rounded-sm border border-slate-300 bg-sky-800 align-middle"
+					></span>
+				} else {
+					<span
+						data-widow-card={ w.State }
+						if w.State == WidowOwn {
+							title="あなたにだけ見えています"
+						} else {
+							title="表にした絵札"
+						}
+						class={ "font-bold rounded bg-white px-1",
+							templ.KV("opacity-50", w.State == WidowOwn),
+							templ.KV("text-rose-600", w.Card.Red),
+							templ.KV("text-slate-900", !w.Card.Red) }
+					>
+						{ w.Card.Suit + w.Card.Rank }
+					</span>
+				}
+			}
+		</span>
+	}
 }
 
 templ napoleonPlate(s NapoleonSeatVM) {
@@ -397,6 +433,22 @@ templ napoleonRoundResult(vm NapoleonTableVM) {
 				(指名は { vm.AideCardLabel })
 			}
 		</p>
+		if len(vm.WidowCards) > 0 {
+			<div id="widow-result" class="flex flex-wrap items-center gap-2 text-sm text-emerald-300">
+				<span>伏せ直した札</span>
+				for _, c := range vm.WidowCards {
+					@cardFace(c, false)
+				}
+				<span>
+					絵札 { itoa(vm.WidowPoints) } 枚。
+					if vm.WidowTakerName != "" {
+						{ vm.WidowTakerName } が取りました。
+					} else {
+						誰も取りません。
+					}
+				</span>
+			</div>
+		}
 		<table class="w-full text-sm">
 			<thead class="text-emerald-400 border-b border-emerald-800">
 				<tr>
