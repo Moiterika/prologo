@@ -70,7 +70,6 @@ templ NapoleonTablePage(vm NapoleonTableVM) {
 				@napoleonGameOver(vm)
 			default:
 				@napoleonCircle(vm)
-				@napoleonWidowShown(vm)
 				if vm.Phase == "trick_done" {
 					@napoleonNextBar(vm)
 				}
@@ -271,18 +270,30 @@ templ napoleonCircle(vm NapoleonTableVM) {
 				}
 			</div>
 		</div>
+		@napoleonWidowPile(vm)
 	</section>
 }
 
-// 表にした伏せ札。絵札を表にする設定で、伏せた札に絵札があったときだけ出す。
-templ napoleonWidowShown(vm NapoleonTableVM) {
-	if len(vm.WidowShown) > 0 {
-		<section id="widow-shown" class="flex flex-wrap items-center gap-2 text-sm text-emerald-300">
-			<span>表にした伏せ札</span>
-			for _, c := range vm.WidowShown {
-				@cardFace(c, false)
+// 場に置いた交換後カード。トリック中はずっと出しておく。
+// 表にした絵札は表向き、それ以外は裏向き。人間がナポレオンなら
+// 自分で伏せた札を薄く表向きにして、ほかの人には見えていないと注記する。
+templ napoleonWidowPile(vm NapoleonTableVM) {
+	if len(vm.WidowPile) > 0 {
+		<div id="widow-pile" class="mt-4 pt-3 border-t border-emerald-800 flex flex-wrap items-center justify-center gap-2">
+			<span class="text-sm text-emerald-300 mr-1">交換後カード</span>
+			for _, w := range vm.WidowPile {
+				<span data-widow-card={ w.State } class={ templ.KV("opacity-50", w.State == WidowOwn) }>
+					if w.State == WidowHidden {
+						@cardBack()
+					} else {
+						@cardFace(w.Card, false)
+					}
+				</span>
 			}
-		</section>
+			if vm.WidowOwnNote {
+				<span class="text-xs text-emerald-500 ml-1">薄い札はあなたにだけ見えています</span>
+			}
+		</div>
 	}
 }
 

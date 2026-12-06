@@ -177,8 +177,11 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 	case ngame.PhaseDiscarding:
 		vm.WidowNote = napoleonWidowNote(g.Options())
 	case ngame.PhasePlaying, ngame.PhaseTrickDone:
-		for _, c := range g.RevealedWidow() {
-			vm.WidowShown = append(vm.WidowShown, napoleonCardVM(c, 0, false))
+		vm.WidowPile = napoleonWidowPile(g)
+		for _, w := range vm.WidowPile {
+			if w.State == view.WidowOwn {
+				vm.WidowOwnNote = true
+			}
 		}
 	}
 
@@ -226,6 +229,32 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 		vm.YouWin = w == ngame.HumanSeat
 	}
 	return vm, nil
+}
+
+// napoleonWidowPile は場に置いた交換後カードを、人間から見える形にする。
+// 表にした絵札は表向き、それ以外は裏向き。人間がナポレオンなら、
+// 自分で伏せた札は分かっているので表向きにし、ほかの人には見えていない
+// ことを State で区別する。
+func napoleonWidowPile(g *ngame.Game) []view.WidowCardVM {
+	public := map[nrules.Card]bool{}
+	for _, c := range g.RevealedWidow() {
+		public[c] = true
+	}
+	own := g.NapoleonSeat() == ngame.HumanSeat
+
+	// 表にした札を左に寄せ、裏向きの札を右に並べる
+	var shown, rest []view.WidowCardVM
+	for _, c := range g.Widow() {
+		switch {
+		case public[c]:
+			shown = append(shown, view.WidowCardVM{Card: napoleonCardVM(c, 0, false), State: view.WidowPublic})
+		case own:
+			rest = append(rest, view.WidowCardVM{Card: napoleonCardVM(c, 0, false), State: view.WidowOwn})
+		default:
+			rest = append(rest, view.WidowCardVM{State: view.WidowHidden})
+		}
+	}
+	return append(shown, rest...)
 }
 
 // napoleonWidowNote は伏せ直すときの注意書き。伏せた札の行き先と、
