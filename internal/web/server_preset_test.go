@@ -5,6 +5,7 @@ package web
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -75,6 +76,11 @@ func TestNapoleonPresets(t *testing.T) {
 			t.Errorf("基本ルールのみで %s = %s, want %s", name, got, want)
 		}
 	}
+	// 基本ルールのみでも、交換後カードの絵札は表にする
+	if !regexp.MustCompile(`name="widow_reveal"[^>]*checked`).MatchString(body) {
+		t.Errorf("基本ルールのみで「絵札を表にする」にチェックが入っていません")
+	}
+
 	// 交換後カードの問いは、見出しの下に 2 つの小問を同じ階層で並べる
 	for _, want := range []string{
 		"交換後カードの扱い", "ナポレオンが伏せて戻したカード",

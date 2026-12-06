@@ -40,8 +40,8 @@ func DefaultOptions() Options {
 		MightyExempt: "on",
 		Scoring:      "twelfth",
 		Slam:         "normal",
-		WidowRule:    "none",
-		WidowReveal:  "off",
+		WidowRule:    "napoleon",
+		WidowReveal:  "on",
 	}
 }
 
@@ -456,7 +456,7 @@ func BasicOptions() Options {
 		Scoring:      "twelfth",
 		Slam:         "normal",
 		WidowRule:    "none",
-		WidowReveal:  "off",
+		WidowReveal:  "on",
 	}
 }
 

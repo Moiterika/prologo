@@ -583,7 +583,7 @@ func TestDefaultOptionGroups(t *testing.T) {
 		"mighty_exempt": "on",
 		"scoring":       "twelfth",
 		"slam":          "normal",
-		"widow_rule":    "none",
+		"widow_rule":    "napoleon",
 	}
 	wantToggle := map[string]bool{
 		"same_two_not_trump": true,
@@ -591,7 +591,7 @@ func TestDefaultOptionGroups(t *testing.T) {
 		"joker_free":         false,
 		"joker_lead":         true,
 		"joker_demand":       false,
-		"widow_reveal":       false,
+		"widow_reveal":       true,
 	}
 	// 親の選択によらず効くチェックボックスを、独立した小問として見せる問い。
 	standalone := map[string]bool{"widow_rule": true}
@@ -716,6 +716,7 @@ func TestParseOptionsToggles(t *testing.T) {
 	want.JokerFree = "off"
 	want.JokerLead = "none"
 	want.JokerDemand = "off"
+	want.WidowReveal = "off"
 	if empty := napoleon.ParseOptions(func(string) string { return "" }); empty != want {
 		t.Errorf("空のフォームの解釈が想定と違います:\n got %+v\nwant %+v", empty, want)
 	}
@@ -839,7 +840,7 @@ func varies(t *testing.T, e *napoleon.Engine, hand, trick []napoleon.Card, lead 
 func TestRevealedWidow(t *testing.T) {
 	widow := []napoleon.Card{c("s", "a"), c("h", "3"), c("d", "10"), napoleon.Joker}
 
-	off := newEngine(t, nil)
+	off := newEngine(t, func(o *napoleon.Options) { o.WidowReveal = "off" })
 	shown, err := off.RevealedWidow(widow)
 	if err != nil {
 		t.Fatal(err)
