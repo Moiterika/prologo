@@ -250,6 +250,21 @@ func (e *Engine) ChooseDiscard(hand []Card, count int, trump string) ([]Card, er
 	return v.Cards, err
 }
 
+// RevealedWidow は伏せ直した札のうち、表にして全員に見せる札。
+// 表にしない設定なら空。
+func (e *Engine) RevealedWidow(widow []Card) ([]Card, error) {
+	var v struct{ Shown []Card }
+	err := e.p.Scan(fmt.Sprintf("revealed_widow(%s, Shown).", cards.List(widow)), &v)
+	return v.Shown, err
+}
+
+// WidowTaker はゲーム終了時に伏せ直した札を取る人の席。誰も取らなければ -1。
+func (e *Engine) WidowTaker(napoleonSeat, lastWinner int) (int, error) {
+	var v struct{ T int }
+	err := e.p.Scan(fmt.Sprintf("widow_taker(%d, %d, T).", napoleonSeat, lastWinner), &v)
+	return v.T, err
+}
+
 // --- 手 ---
 
 // LeadSuit は台札のマークを返す。ジョーカーがリードのときは設定で変わる。

@@ -170,6 +170,15 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 	}
 
 	switch g.Phase() {
+	case ngame.PhaseDiscarding:
+		vm.WidowNote = napoleonWidowNote(g.Options())
+	case ngame.PhasePlaying, ngame.PhaseTrickDone:
+		for _, c := range g.RevealedWidow() {
+			vm.WidowShown = append(vm.WidowShown, napoleonCardVM(c, 0, false))
+		}
+	}
+
+	switch g.Phase() {
 	case ngame.PhaseBidding:
 		vm.YourBidTurn = g.BidTurn() == ngame.HumanSeat
 		if vm.YourBidTurn {
@@ -190,6 +199,14 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 			})
 		}
 	case ngame.PhaseRoundDone:
+		// 精算では伏せ直した札も全員に見せる
+		for _, c := range g.Widow() {
+			vm.WidowCards = append(vm.WidowCards, napoleonCardVM(c, 0, false))
+		}
+		vm.WidowPoints = g.WidowPoints()
+		if t := g.WidowTaker(); t >= 0 && t < len(names) {
+			vm.WidowTakerName = names[t]
+		}
 		r := g.Result()
 		vm.NapoleonWin = r.Outcome == "napoleon"
 		if vm.NapoleonWin {
@@ -205,6 +222,24 @@ func buildNapoleonTableVM(g *ngame.Game, errMsg string) (view.NapoleonTableVM, e
 		vm.YouWin = w == ngame.HumanSeat
 	}
 	return vm, nil
+}
+
+// napoleonWidowNote は伏せ直すときの注意書き。伏せた札の行き先と、
+// 絵札を表にするかどうかで変わる。
+func napoleonWidowNote(o nrules.Options) string {
+	var note string
+	switch o.WidowRule {
+	case "last_trick":
+		note = "伏せたカードは最終トリックの勝者が取ります。絵札を伏せると連合軍に渡るかもしれません。"
+	case "napoleon":
+		note = "伏せたカードはゲームの最後にナポレオン (あなた) が取ります。絵札を伏せても得点は減りません。"
+	default:
+		note = "伏せたカードは誰も取れないので、絵札を伏せるとその分だけ得点が減ります。"
+	}
+	if o.WidowReveal == "on" {
+		note += "伏せた絵札は表にして全員に見せます。"
+	}
+	return note
 }
 
 // napoleonRole は席の立場。副官は正体が割れるまで伏せる。

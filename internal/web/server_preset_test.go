@@ -69,9 +69,16 @@ func TestNapoleonPresets(t *testing.T) {
 		"yoromeki":      "off",
 		"joker_rule":    "none",
 		"mighty_exempt": "off",
+		"widow_rule":    "none",
 	} {
 		if got := checkedValue(t, body, name); got != want {
 			t.Errorf("基本ルールのみで %s = %s, want %s", name, got, want)
+		}
+	}
+	// 伏せ直した埋め札の問いと、常に出す「絵札を表にする」が画面にある
+	for _, want := range []string{"伏せ直した埋め札", "最終トリックの勝者が取る", "ナポレオンが取る", `name="widow_reveal"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ルール選択の画面に %q がありません", want)
 		}
 	}
 

@@ -68,6 +68,13 @@ type NapoleonTableVM struct {
 
 	// 埋め札
 	WidowSize int
+	WidowNote string // 伏せ直すときの注意書き (行き先の設定で変わる)
+	// WidowShown は表にした伏せ札 (トリック中に全員に見せる絵札)。
+	WidowShown []CardVM
+	// 精算で見せる伏せ札の全部と、その行き先
+	WidowCards     []CardVM
+	WidowTakerName string // 誰も取らなければ空
+	WidowPoints    int
 
 	// 対戦の情報
 	TrumpSymbol   string

@@ -583,6 +583,7 @@ func TestDefaultOptionGroups(t *testing.T) {
 		"mighty_exempt": "on",
 		"scoring":       "twelfth",
 		"slam":          "normal",
+		"widow_rule":    "none",
 	}
 	wantToggle := map[string]bool{
 		"same_two_not_trump": true,
@@ -590,7 +591,10 @@ func TestDefaultOptionGroups(t *testing.T) {
 		"joker_free":         false,
 		"joker_lead":         true,
 		"joker_demand":       false,
+		"widow_reveal":       false,
 	}
+	// 親の選択によらず効く枝分かれ。どれを選んでいても隠さない。
+	alwaysShown := map[string]bool{"widow_rule": true}
 
 	seenChoice, seenToggle := map[string]bool{}, map[string]bool{}
 	for _, g := range napoleon.DefaultOptions().Groups() {
@@ -603,8 +607,11 @@ func TestDefaultOptionGroups(t *testing.T) {
 		if g.Selected != w {
 			t.Errorf("%s の既定が %q ではなく %q", g.Name, w, g.Selected)
 		}
-		if len(g.Toggles) > 0 && g.TogglesHideOn == "" {
+		if len(g.Toggles) > 0 && g.TogglesHideOn == "" && !alwaysShown[g.Name] {
 			t.Errorf("%s に枝分かれを隠す条件がありません", g.Name)
+		}
+		if alwaysShown[g.Name] && g.TogglesHideOn != "" {
+			t.Errorf("%s の枝分かれは常に出すはずが、%q で隠れます", g.Name, g.TogglesHideOn)
 		}
 		if g.TogglesHidden() {
 			t.Errorf("%s は既定で「あり」なのに枝分かれが隠れています", g.Name)
@@ -635,8 +642,8 @@ func TestTogglesHiddenWhenParentIsOff(t *testing.T) {
 	off.Yoromeki = "off"
 	off.JokerRule = "none"
 	for _, g := range off.Groups() {
-		if len(g.Toggles) == 0 {
-			continue
+		if len(g.Toggles) == 0 || g.TogglesHideOn == "" {
+			continue // 埋め札の「絵札を表にする」は親によらず出す
 		}
 		if !g.TogglesHidden() {
 			t.Errorf("%s は「なし」なので枝分かれを隠すはず", g.Name)
@@ -657,6 +664,8 @@ func TestParseOptionsToggles(t *testing.T) {
 		"min_bid":      "14",
 		"scoring":      "wikipedia",
 		"joker_demand": "on",
+		"widow_rule":   "last_trick",
+		"widow_reveal": "on",
 	}
 	o := napoleon.ParseOptions(func(k string) string { return form[k] })
 	if o.SameTwo != "not_trump" || o.Yoromeki != "on" {
@@ -667,6 +676,17 @@ func TestParseOptionsToggles(t *testing.T) {
 	}
 	if o.MinBid != 14 || o.Scoring != "wikipedia" {
 		t.Errorf("最低宣言枚数・得点の解釈が想定と違います: %+v", o)
+	}
+	if o.WidowRule != "last_trick" || o.WidowReveal != "on" {
+		t.Errorf("伏せ直した埋め札の解釈が想定と違います: %+v", o)
+	}
+
+	// 埋め札の行き先が「そのまま」でも、絵札を表にするチェックは効く。
+	o = napoleon.ParseOptions(func(k string) string {
+		return map[string]string{"widow_rule": "none", "widow_reveal": "on"}[k]
+	})
+	if o.WidowRule != "none" || o.WidowReveal != "on" {
+		t.Errorf("「そのまま」+「表にする」の解釈が想定と違います: %+v", o)
 	}
 
 	// 「なし」を選んだときは、隠れている枝分かれが届いても効かせない。
@@ -806,4 +826,77 @@ func varies(t *testing.T, e *napoleon.Engine, hand, trick []napoleon.Card, lead 
 		}
 	}
 	return false
+}
+
+// 伏せ直した札のうち、表にするのは「表にする」設定のときの絵札だけ。
+func TestRevealedWidow(t *testing.T) {
+	widow := []napoleon.Card{c("s", "a"), c("h", "3"), c("d", "10"), napoleon.Joker}
+
+	off := newEngine(t, nil)
+	shown, err := off.RevealedWidow(widow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shown) != 0 {
+		t.Errorf("表にしない設定なのに %v を表にしています", shown)
+	}
+
+	on := newEngine(t, func(o *napoleon.Options) { o.WidowReveal = "on" })
+	shown, err = on.RevealedWidow(widow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []napoleon.Card{c("s", "a"), c("d", "10")}
+	if len(shown) != len(want) {
+		t.Fatalf("表にする札は %v のはずが %v", want, shown)
+	}
+	for i := range want {
+		if shown[i] != want[i] {
+			t.Errorf("表にする札は %v のはずが %v", want, shown)
+		}
+	}
+
+	none, err := on.RevealedWidow([]napoleon.Card{c("h", "3"), c("c", "9")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(none) != 0 {
+		t.Errorf("絵札が無いのに %v を表にしています", none)
+	}
+}
+
+// ゲーム終了時に伏せ直した札を取る人。ナポレオンは 2 番、最終トリックの勝者は 4 番。
+func TestWidowTaker(t *testing.T) {
+	for rule, want := range map[string]int{
+		"none":       -1,
+		"last_trick": 4,
+		"napoleon":   2,
+	} {
+		e := newEngine(t, func(o *napoleon.Options) { o.WidowRule = rule })
+		got, err := e.WidowTaker(2, 4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s: 取る人は %d のはずが %d", rule, want, got)
+		}
+	}
+}
+
+// 知らない値は Prolog 側で弾く。
+func TestWidowOptionsRejectUnknownValues(t *testing.T) {
+	e, err := napoleon.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := napoleon.DefaultOptions()
+	bad.WidowRule = "dealer"
+	if err := bad.Apply(e); err == nil {
+		t.Error("知らない行き先 dealer を受け付けてしまいました")
+	}
+	bad = napoleon.DefaultOptions()
+	bad.WidowReveal = "maybe"
+	if err := bad.Apply(e); err == nil {
+		t.Error("知らない値 maybe を受け付けてしまいました")
+	}
 }

@@ -20,6 +20,8 @@ type Options struct {
 	MightyExempt string // off / on
 	Scoring      string // twelfth / wikipedia
 	Slam         string // normal / double / reverse
+	WidowRule    string // none / last_trick / napoleon
+	WidowReveal  string // off / on
 }
 
 // DefaultOptions は既定のローカルルール。
@@ -38,6 +40,8 @@ func DefaultOptions() Options {
 		MightyExempt: "on",
 		Scoring:      "twelfth",
 		Slam:         "normal",
+		WidowRule:    "none",
+		WidowReveal:  "off",
 	}
 }
 
@@ -58,6 +62,8 @@ func (o Options) Apply(e *Engine) error {
 		{fmt.Sprintf("set_mighty_exempt(%s).", o.MightyExempt), "三役の拒否権"},
 		{fmt.Sprintf("set_scoring_rule(%s).", o.Scoring), "得点表"},
 		{fmt.Sprintf("set_slam_rule(%s).", o.Slam), "20 枚独占の扱い"},
+		{fmt.Sprintf("set_widow_rule(%s).", o.WidowRule), "伏せ直した埋め札の行き先"},
+		{fmt.Sprintf("set_widow_reveal(%s).", o.WidowReveal), "伏せ直した絵札を表にする"},
 	}
 	for _, s := range steps {
 		if err := e.p.Set(s.query, s.what); err != nil {
@@ -238,6 +244,24 @@ func (o Options) Groups() []Group {
 				{"reverse", "取った側の負け + 2 倍", "20 枚すべて取った方が負けになり、点数も 2 倍です。"},
 			},
 		},
+		{
+			Name:     "widow_rule",
+			Legend:   "伏せ直した埋め札",
+			Selected: o.WidowRule,
+			Choices: []Choice{
+				{"none", "そのままにする", "誰も取りません。伏せた絵札はどちらの得点にもなりません。"},
+				{"last_trick", "最終トリックの勝者が取る", "最後のトリックに勝った人の取り札に加えます。"},
+				{"napoleon", "ナポレオンが取る", "ナポレオンの取り札に加えます。絵札を伏せても得点は減りません。"},
+			},
+			Toggles: []Toggle{
+				{
+					Name:        "widow_reveal",
+					Label:       "絵札を表にする",
+					Description: "伏せ直した札に絵札があれば、その絵札だけを表にして全員に見せます。",
+					On:          o.WidowReveal == "on",
+				},
+			},
+		},
 	}
 }
 
@@ -263,6 +287,7 @@ func ParseOptions(get func(string) string) Options {
 	o.JokerFree = "off"
 	o.JokerLead = "none"
 	o.JokerDemand = "off"
+	o.WidowReveal = "off"
 
 	for _, g := range o.Groups() {
 		selected := g.Selected
@@ -300,6 +325,8 @@ func (o *Options) setChoice(name, v string) {
 		o.Scoring = v
 	case "slam":
 		o.Slam = v
+	case "widow_rule":
+		o.WidowRule = v
 	}
 }
 
@@ -315,6 +342,8 @@ func (o *Options) setToggle(name string) {
 		o.JokerLead = "trump"
 	case "joker_demand":
 		o.JokerDemand = "on"
+	case "widow_reveal":
+		o.WidowReveal = "on"
 	}
 }
 
@@ -408,6 +437,8 @@ func BasicOptions() Options {
 		MightyExempt: "off",
 		Scoring:      "twelfth",
 		Slam:         "normal",
+		WidowRule:    "none",
+		WidowReveal:  "off",
 	}
 }
 

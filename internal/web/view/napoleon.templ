@@ -70,6 +70,7 @@ templ NapoleonTablePage(vm NapoleonTableVM) {
 				@napoleonGameOver(vm)
 			default:
 				@napoleonCircle(vm)
+				@napoleonWidowShown(vm)
 				if vm.Phase == "trick_done" {
 					@napoleonNextBar(vm)
 				}
@@ -224,7 +225,7 @@ templ napoleonDiscard(vm NapoleonTableVM) {
 		</div>
 		<p class="text-sm text-emerald-400 mb-3">
 			埋め札を手札に加えました。いらないカードを同じ枚数だけ伏せ直します。
-			伏せたカードは誰も取れないので、絵札を伏せるとその分だけ得点が減ります。
+			{ vm.WidowNote }
 		</p>
 		<form method="post" action="/napoleon/discard" id="play-form" data-need={ itoa(vm.WidowSize) }>
 			<div class="flex flex-wrap gap-2">
@@ -271,6 +272,18 @@ templ napoleonCircle(vm NapoleonTableVM) {
 			</div>
 		</div>
 	</section>
+}
+
+// 表にした伏せ札。絵札を表にする設定で、伏せた札に絵札があったときだけ出す。
+templ napoleonWidowShown(vm NapoleonTableVM) {
+	if len(vm.WidowShown) > 0 {
+		<section id="widow-shown" class="flex flex-wrap items-center gap-2 text-sm text-emerald-300">
+			<span>表にした伏せ札</span>
+			for _, c := range vm.WidowShown {
+				@cardFace(c, false)
+			}
+		</section>
+	}
 }
 
 templ napoleonPlate(s NapoleonSeatVM) {
@@ -397,6 +410,22 @@ templ napoleonRoundResult(vm NapoleonTableVM) {
 				(指名は { vm.AideCardLabel })
 			}
 		</p>
+		if len(vm.WidowCards) > 0 {
+			<div id="widow-result" class="flex flex-wrap items-center gap-2 text-sm text-emerald-300">
+				<span>伏せ直した札</span>
+				for _, c := range vm.WidowCards {
+					@cardFace(c, false)
+				}
+				<span>
+					絵札 { itoa(vm.WidowPoints) } 枚。
+					if vm.WidowTakerName != "" {
+						{ vm.WidowTakerName } が取りました。
+					} else {
+						誰も取りません。
+					}
+				</span>
+			</div>
+		}
 		<table class="w-full text-sm">
 			<thead class="text-emerald-400 border-b border-emerald-800">
 				<tr>

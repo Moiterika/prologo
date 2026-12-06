@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/rand"
 	"sort"
+	"strings"
 
 	"hearts/internal/cards"
 	"hearts/internal/playerr"
@@ -76,6 +77,11 @@ type Game struct {
 	hands [][]napoleon.Card
 	widow []napoleon.Card // 場に伏せたカード
 	deck  []napoleon.Card
+
+	// 伏せ直した埋め札
+	widowShown  []napoleon.Card // 表にした札 (表にする設定のときの絵札)
+	widowTaker  int             // 精算で埋め札を取った人。誰も取らなければ -1
+	widowPoints int             // 伏せ直した札に含まれる絵札の数 (精算で数える)
 
 	dealer int
 
@@ -209,6 +215,16 @@ func (g *Game) Result() napoleon.Result   { return g.result }
 func (g *Game) RoundTaken() int           { return g.roundTaken }
 func (g *Game) RoundDeltas() []int        { return g.roundDeltas }
 func (g *Game) WidowSize() int            { return g.widowSize }
+func (g *Game) WidowTaker() int           { return g.widowTaker }
+func (g *Game) WidowPoints() int          { return g.widowPoints }
+
+// RevealedWidow は伏せ直した札のうち、表にして全員に見せている札。
+// トリックプレイに入るまでは空。
+func (g *Game) RevealedWidow() []napoleon.Card { return g.sortForDisplay(g.widowShown) }
+
+// Widow は伏せ直した札の全部。精算では全員に見せるが、それまでは
+// ナポレオンしか知らないので、画面側は局面を見て出し分けること。
+func (g *Game) Widow() []napoleon.Card { return g.sortForDisplay(g.widow) }
 
 // Hand は人間の手札を表示順 (♠♥♦♣ の順、各マーク内は強い順) で返す。
 func (g *Game) Hand() []napoleon.Card { return g.sortForDisplay(g.hands[HumanSeat]) }
@@ -474,6 +490,9 @@ func (g *Game) deal() error {
 
 	g.hands = hands
 	g.widow = widow
+	g.widowShown = nil
+	g.widowTaker = -1
+	g.widowPoints = 0
 	g.taken = make([][]napoleon.Card, g.players)
 	g.napoleonSeat = -1
 	g.aideSeat = -1
@@ -645,6 +664,19 @@ func (g *Game) startTricks() error {
 		g.notice += "あなたが副官です。"
 	}
 
+	shown, err := g.engine.RevealedWidow(g.widow)
+	if err != nil {
+		return err
+	}
+	g.widowShown = shown
+	if len(shown) > 0 {
+		labels := make([]string, len(shown))
+		for i, c := range g.sortForDisplay(shown) {
+			labels[i] = cards.Label(c)
+		}
+		g.notice += fmt.Sprintf("伏せ直した札のうち絵札 %s を表にします。", strings.Join(labels, " "))
+	}
+
 	g.leader = g.napoleonSeat
 	g.turn = g.leader
 	g.trickNo = 1
@@ -750,6 +782,9 @@ func (g *Game) resolveTrick() error {
 // =============================================
 
 func (g *Game) finishRound() error {
+	if err := g.settleWidow(); err != nil {
+		return err
+	}
 	taken, err := g.NapoleonPoints()
 	if err != nil {
 		return err
@@ -778,6 +813,29 @@ func (g *Game) finishRound() error {
 	// 副官は精算で必ず明かす
 	g.aideRevealed = true
 	g.phase = PhaseRoundDone
+	return nil
+}
+
+// settleWidow は伏せ直した札の行き先を Prolog に尋ね、取る人がいれば
+// その人の取り札に加える。絵札の数は精算の前に加えておく必要がある。
+func (g *Game) settleWidow() error {
+	points, err := g.engine.CountPoints(g.widow)
+	if err != nil {
+		return err
+	}
+	g.widowPoints = points
+
+	taker, err := g.engine.WidowTaker(g.napoleonSeat, g.trickWinner)
+	if err != nil {
+		return err
+	}
+	if taker < 0 || taker >= g.players {
+		g.widowTaker = -1
+		return nil
+	}
+	g.widowTaker = taker
+	g.taken[taker] = append(g.taken[taker], g.widow...)
+	g.notice = fmt.Sprintf("伏せ直した札は %s が取りました (絵札 %d 枚)。", g.names[taker], points)
 	return nil
 }
 

@@ -329,3 +329,81 @@ func firstNumbers(n int) []int {
 	}
 	return out
 }
+
+// 伏せ直した埋め札: 表にした絵札はトリック中に出し、精算では伏せ札の全部と
+// 取った人を出す。
+func TestNapoleonRendersWidow(t *testing.T) {
+	engine, err := nrules.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := nrules.DefaultOptions()
+	o.WidowRule = "napoleon"
+	o.WidowReveal = "on"
+	rng := rand.New(rand.NewSource(31))
+	g, err := ngame.New(engine, rng, 8, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sawShown, sawResult := false, false
+	for step := 0; step < 20000 && g.Phase() != ngame.PhaseGameOver; step++ {
+		switch g.Phase() {
+		case ngame.PhasePlaying, ngame.PhaseRoundDone:
+			vm, err := buildNapoleonTableVM(g, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var buf bytes.Buffer
+			if err := view.NapoleonTablePage(vm).Render(context.Background(), &buf); err != nil {
+				t.Fatal(err)
+			}
+			html := buf.String()
+			if g.Phase() == ngame.PhasePlaying {
+				if has := strings.Contains(html, `id="widow-shown"`); has != (len(g.RevealedWidow()) > 0) {
+					t.Fatalf("表にした伏せ札の表示が食い違います (表にした札 %d 枚, 表示 %v)",
+						len(g.RevealedWidow()), has)
+				}
+				sawShown = sawShown || len(vm.WidowShown) > 0
+			} else {
+				if !strings.Contains(html, `id="widow-result"`) {
+					t.Fatalf("精算に伏せ直した札が出ていません")
+				}
+				want := g.Names()[g.NapoleonSeat()] + " が取りました"
+				if !strings.Contains(html, want) {
+					t.Fatalf("精算に「%s」が出ていません", want)
+				}
+				sawResult = true
+			}
+		}
+		advanceNapoleon(t, g, rng)
+	}
+	if !sawShown {
+		t.Error("表にした伏せ札を一度も描いていません")
+	}
+	if !sawResult {
+		t.Error("精算を一度も描いていません")
+	}
+}
+
+// 伏せ直すときの注意書きは、伏せ札の行き先と表にするかどうかで変わる。
+func TestNapoleonWidowNote(t *testing.T) {
+	for _, tc := range []struct {
+		rule, reveal string
+		want, avoid  string
+	}{
+		{"none", "off", "誰も取れない", "表にして"},
+		{"last_trick", "off", "最終トリックの勝者", "表にして"},
+		{"napoleon", "on", "得点は減りません", "誰も取れない"},
+	} {
+		o := nrules.DefaultOptions()
+		o.WidowRule, o.WidowReveal = tc.rule, tc.reveal
+		note := napoleonWidowNote(o)
+		if !strings.Contains(note, tc.want) || strings.Contains(note, tc.avoid) {
+			t.Errorf("%s/%s の注意書きが想定と違います: %s", tc.rule, tc.reveal, note)
+		}
+		if tc.reveal == "on" && !strings.Contains(note, "表にして") {
+			t.Errorf("%s/%s: 表にする旨がありません: %s", tc.rule, tc.reveal, note)
+		}
+	}
+}
